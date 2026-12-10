@@ -193,6 +193,16 @@ function clearBench() {
     }
 }
 
+function clearAssistanceOnly() {
+    if (confirm("¿Reiniciar la asistencia de TODOS a 'Sin responder' SIN sumar puntos al historial?\n(Ideal para borrar pruebas o reiniciar antes de abrir convocatoria).")) {
+        roster.forEach(p => {
+            p.assist = "Sin responder";
+        });
+        saveAndRender();
+        alert("Asistencias limpiadas. Todos están en 'Sin responder'.");
+    }
+}
+
 function resetAssistance() {
     if (confirm("¿Cerrar la guerra actual?\n• Se sumará +1 al historial de quienes marcaron 'Asistiré'.\n• Todos volverán a 'Sin responder' para la próxima semana.")) {
         roster.forEach(p => {
