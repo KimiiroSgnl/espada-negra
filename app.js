@@ -336,18 +336,53 @@ function importWhatsAppList() {
     );
 }
 
+const ROW_NAMES = {
+    0: "Banca",
+    1: "Sublime",
+    2: "Eminente",
+    3: "Célebre",
+    4: "Imponente"
+};
+
+function searchPlayerRoom() {
+    const query = document.getElementById("searchPlayerInput").value.trim().toLowerCase();
+    const resultBox = document.getElementById("searchResult");
+
+    if (!query) {
+        resultBox.innerHTML = "";
+        return;
+    }
+
+    const matches = roster.filter(p => p.name.toLowerCase().includes(query));
+
+    if (matches.length === 0) {
+        resultBox.innerHTML = '<span class="slot-empty">No se encontró ningún jugador con ese nombre.</span>';
+        return;
+    }
+
+    resultBox.innerHTML = matches.map(p => {
+        const locationText = (p.row === 0 || p.group === 0)
+            ? '<span style="color:var(--text-muted);">En Banca (Sin sala asignada aún)</span>'
+            : '<strong style="color:var(--gold);">Sala ' + ROW_NAMES[p.row] + ' — Grupo ' + p.group + '</strong>';
+
+        return '<div class="search-hit">' +
+            '<strong>' + p.name + '</strong> (' + p.pClass + ' • ' + p.reso + ' Reso) → ' + locationText +
+        '</div>';
+    }).join("");
+}
+
 function createMoveControls(player) {
     const currentRow = player.row === 0 ? 1 : player.row;
     const currentGroup = player.group === 0 ? 1 : player.group;
 
     return '<div class="move-controls">' +
         '<button class="mini-select" onclick="editWars(' + player.id + ')" title="Editar guerras asistidas">🏅' + (player.wars || 0) + '</button>' +
-        '<select class="mini-select" onchange="movePlayer(' + player.id + ', this.value, ' + currentGroup + ')" title="Mover a Fila">' +
+        '<select class="mini-select" onchange="movePlayer(' + player.id + ', this.value, ' + currentGroup + ')" title="Mover a Sala">' +
             '<option value="0"' + (player.row === 0 ? ' selected' : '') + '>Banca</option>' +
-            '<option value="1"' + (player.row === 1 ? ' selected' : '') + '>F1</option>' +
-            '<option value="2"' + (player.row === 2 ? ' selected' : '') + '>F2</option>' +
-            '<option value="3"' + (player.row === 3 ? ' selected' : '') + '>F3</option>' +
-            '<option value="4"' + (player.row === 4 ? ' selected' : '') + '>F4</option>' +
+            '<option value="1"' + (player.row === 1 ? ' selected' : '') + '>Sublime</option>' +
+            '<option value="2"' + (player.row === 2 ? ' selected' : '') + '>Eminente</option>' +
+            '<option value="3"' + (player.row === 3 ? ' selected' : '') + '>Célebre</option>' +
+            '<option value="4"' + (player.row === 4 ? ' selected' : '') + '>Imponente</option>' +
         '</select>' +
         '<select class="mini-select" onchange="movePlayer(' + player.id + ', ' + currentRow + ', this.value)" title="Mover a Grupo">' +
             '<option value="1"' + (player.group === 1 ? ' selected' : '') + '>G1</option>' +
@@ -366,7 +401,7 @@ function renderBoard() {
 
     document.getElementById("benchCount").textContent = benchPlayers.length + " jugadores";
 
-    benchGrid.innerHTML = benchPlayers.length ? "" : '<span class="slot-empty">No hay jugadores en banca. Todos están asignados a una fila.</span>';
+    benchGrid.innerHTML = benchPlayers.length ? "" : '<span class="slot-empty">No hay jugadores en banca. Todos están asignados a una sala.</span>';
     benchPlayers.forEach(player => {
         const statusClass = player.assist === "Asistiré" ? "filled" : "no-assist";
         benchGrid.innerHTML += '<div class="slot-item ' + statusClass + '">' +
@@ -413,10 +448,15 @@ function renderBoard() {
 
         container.innerHTML += '<section class="row-section">' +
             '<div class="row-header">' +
-                '<div class="row-title">Fila ' + r + '</div>' +
+                '<div class="row-title">' + ROW_NAMES[r] + '</div>' +
                 '<span class="badge-status">' + rowCount + ' / 24 jugadores</span>' +
             '</div>' +
             '<div class="groups-grid">' + groupsHTML + '</div>' +
         '</section>';
+    }
+
+    const searchInput = document.getElementById("searchPlayerInput");
+    if (searchInput && searchInput.value.trim()) {
+        searchPlayerRoom();
     }
 }

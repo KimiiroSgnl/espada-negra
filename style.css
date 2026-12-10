@@ -11,7 +11,23 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-body { background-color: var(--bg-dark); color: var(--silver); padding-bottom: 40px; }
+body {
+    background-color: var(--bg-dark);
+    background-image: linear-gradient(rgba(11, 12, 14, 0.85), rgba(11, 12, 14, 0.92)), url("fondo.jpg");
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    color: var(--silver);
+    padding-bottom: 40px;
+}
+
+.clan-logo {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    border-radius: 6px;
+}
+
 
 header {
     background: linear-gradient(180deg, #1a0d0d 0%, var(--bg-dark) 100%);
@@ -180,3 +196,19 @@ body.is-admin .move-controls { display: flex; }
     font-size: 0.85rem;
     padding: 2px 5px;
 }
+.search-panel { border-left: 4px solid var(--crimson); }
+.search-row { margin-top: 8px; }
+.search-result {
+    margin-top: 10px;
+    font-size: 0.9rem;
+    color: var(--silver);
+}
+.search-hit {
+    background-color: var(--bg-slot);
+    border: 1px solid var(--border-steel);
+    border-left: 3px solid var(--gold);
+    padding: 8px 12px;
+    border-radius: 5px;
+    margin-top: 6px;
+}
+

@@ -10,7 +10,7 @@
 
 <header>
     <div class="brand">
-        <svg viewBox="0 0 24 24"><path d="M6.92 5H5l9 9l1-.94m4.96 6.06l-.84.84a.996.996 0 0 1-1.41 0l-3.12-3.12l-2.68 2.66l-1.41-1.41l1.42-1.42L3 7.75V3h4.75l8.92 8.92l1.42-1.42l1.41 1.41l-2.67 2.67l3.12 3.12c.4.4.4 1.03.01 1.42Z"/></svg>
+        <img src="logo.png" alt="Logo Espada Negra" class="clan-logo">
         <div>
             <h1>Espada <span>Negra</span></h1>
             <div class="subtitle">Organización Guerra de Clanes • Diablo Immortal</div>
@@ -22,6 +22,15 @@
         <button id="btnToggleAdmin" onclick="toggleAdminMode()">Acceso Oficial / Líder</button>
     </div>
 </header>
+
+<!-- Buscador rápido de sala por nombre -->
+<section class="member-panel search-panel">
+    <h3>🔍 Buscar mi Sala de Guerra</h3>
+    <div class="search-row">
+        <input type="text" id="searchPlayerInput" placeholder="Escribe tu nombre en el juego..." oninput="searchPlayerRoom()">
+    </div>
+    <div id="searchResult" class="search-result"></div>
+</section>
 
 <!-- Formulario público para que cada miembro registre o actualice su asistencia -->
 <section class="member-panel">
