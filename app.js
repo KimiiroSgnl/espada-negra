@@ -161,14 +161,27 @@ function sendAllToBench() {
     }
 }
 
-function autoFillBoard() {
-    if (!confirm("Se armarán las salas por RANGO DE PODER (Sublime -> Eminente -> Célebre -> Imponente) y se equilibrarán los 3 grupos de 8 dentro de cada sala:\n1. Roles obligatorios por sala (Tank Druida o respaldo Cruzado/Bárbaro, Mago, Bárbaro, DH, Cruzado; +2000 reso en Sublime)\n2. Llenado en cascada por Historial + Resonancia\n3. Reparto en zig-zag entre Grupo 1, 2 y 3 para igualar promedios\n\n¿Continuar?")) {
+function autoFillBoard(soloTablero) {
+    const msg = soloTablero
+        ? "Se REORGANIZARÁN ÚNICAMENTE los jugadores que ya están dentro de las 4 salas (sin meter a nadie de la Banca), equilibrando roles y promedios.\n\n¿Continuar?"
+        : "Se armarán las 4 salas con TODOS los jugadores disponibles del clan (incluyendo Banca, excluyendo 'No asistiré').\n\n¿Continuar?";
+
+    if (!confirm(msg)) return;
+
+    // Selecciona quiénes participan en este armado
+    const participantes = soloTablero
+        ? roster.filter(p => p.row > 0)
+        : roster.filter(p => p.assist !== "No asistiré");
+
+    if (participantes.length === 0) {
+        alert(soloTablero ? "No hay jugadores en el tablero para reorganizar." : "No hay jugadores disponibles.");
         return;
     }
 
-    roster.forEach(p => { p.row = 0; p.group = 0; });
+    // Limpia solo las posiciones de los participantes elegidos
+    participantes.forEach(p => { p.row = 0; p.group = 0; });
 
-    let pool = sortByPriority(roster.filter(p => p.assist !== "No asistiré"));
+    let pool = sortByPriority([...participantes]);
     const salas = { 1: [], 2: [], 3: [], 4: [] };
 
     for (let r = 1; r <= 4; r++) {
@@ -236,7 +249,7 @@ function autoFillBoard() {
 
     saveAndRender();
     const benched = roster.filter(p => p.row === 0).length;
-    alert("¡Alineación generada!\n• Asignados en salas: " + totalAsignados + "\n• Quedaron en Banca: " + benched);
+    alert("¡Alineación lista!\n• Asignados en salas: " + totalAsignados + "\n• En Banca: " + benched);
 }
 
 function movePlayer(id, newRow, newGroup) {

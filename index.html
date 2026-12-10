@@ -77,8 +77,9 @@
     <div class="admin-top">
         <h3>⚔️ Herramientas de Líder y Oficiales</h3>
             <div class="admin-actions">
-            <button class="btn-primary" onclick="autoFillBoard()">⚡ Auto-Armar (Asistencia + Reso)</button>
-            <button onclick="sendAllToBench()">↩️ Mandar Todos a Banca</button>
+            <button class="btn-primary" onclick="autoFillBoard(false)">⚡ Auto-Armar (Todo el Clan)</button>
+            <button onclick="autoFillBoard(true)">⚖️ Reorganizar Solo Tablero</button>
+            <button onclick="sendAllToBench()">↩️ Mandar Tablero a Banca</button>
             <button onclick="toggleImportBox()">📥 Importar Lista de WhatsApp</button>
             <button onclick="generateAbsenceReport()">📋 Reporte de Inasistencias</button>
             <button onclick="toggleExMembersBox()">📜 Historial Exmiembros (<span id="exCountBadge">0</span>)</button>
@@ -132,7 +133,7 @@
     document.write('<scr' + 'ipt src="' + base + 'firebase-app-compat.js"><\/scr' + 'ipt>');
     document.write('<scr' + 'ipt src="' + base + 'firebase-firestore-compat.js"><\/scr' + 'ipt>');
 </script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
 
