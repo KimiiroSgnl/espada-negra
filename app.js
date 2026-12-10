@@ -7,8 +7,6 @@ const firebaseConfig = {
     appId: "1:648592257064:web:2b8d2f0f649109a62d451d"
 };
 
-
-
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const clanDoc = db.collection("clanes").doc("espada-negra");
@@ -16,11 +14,17 @@ const clanDoc = db.collection("clanes").doc("espada-negra");
 const CLAN_PASS = "espada123";
 let isAdmin = false;
 let roster = [];
+let exMembers = [];
 
 clanDoc.onSnapshot((doc) => {
-    if (doc.exists && Array.isArray(doc.data().roster)) {
-        roster = doc.data().roster;
-        roster.forEach(p => { if (typeof p.wars !== "number") p.wars = 0; });
+    if (doc.exists) {
+        if (Array.isArray(doc.data().roster)) {
+            roster = doc.data().roster;
+            roster.forEach(p => { if (typeof p.wars !== "number") p.wars = 0; });
+        }
+        if (Array.isArray(doc.data().exMembers)) {
+            exMembers = doc.data().exMembers;
+        }
     } else {
         roster = [
             { id: 1, name: "Kaelen", pClass: "Caballero de Sangre", reso: 3200, assist: "Asistiré", wars: 3, row: 1, group: 1 },
@@ -29,25 +33,23 @@ clanDoc.onSnapshot((doc) => {
         saveAndRender();
     }
     renderBoard();
+    renderExMembers();
 });
 
 function saveAndRender() {
-    clanDoc.set({ roster: roster }).catch(err => console.error("Error guardando:", err));
+    clanDoc.set({ roster: roster, exMembers: exMembers }).catch(err => console.error("Error guardando:", err));
     renderBoard();
+    renderExMembers();
 }
 
 function toggleAdminMode() {
     if (!isAdmin) {
-        const pass = prompt("Ingresa la clave de Líder / Oficial:");
-        if (pass === CLAN_PASS) {
-            isAdmin = true;
-            document.body.classList.add("is-admin");
-            document.getElementById("adminPanel").classList.add("active");
-            document.getElementById("roleBadge").textContent = "Modo: Edición (Oficial / Líder)";
-            document.getElementById("roleBadge").classList.add("badge-admin");
-            document.getElementById("btnToggleAdmin").textContent = "Salir de Edición";
-        } else if (pass !== null) {
-            alert("Clave incorrecta.");
+        const loginBox = document.getElementById("loginBox");
+        const input = document.getElementById("adminPassInput");
+        loginBox.classList.toggle("active");
+        if (loginBox.classList.contains("active")) {
+            input.value = "";
+            input.focus();
         }
     } else {
         isAdmin = false;
@@ -55,10 +57,38 @@ function toggleAdminMode() {
         document.getElementById("adminPanel").classList.remove("active");
         document.getElementById("reportBox").classList.remove("active");
         document.getElementById("importBox").classList.remove("active");
+        document.getElementById("exMembersBox").classList.remove("active");
         document.getElementById("roleBadge").textContent = "Modo: Miembro (Registro y Lectura)";
         document.getElementById("roleBadge").classList.remove("badge-admin");
         document.getElementById("btnToggleAdmin").textContent = "Acceso Oficial / Líder";
     }
+}
+
+function confirmAdminLogin() {
+    const input = document.getElementById("adminPassInput");
+    input.blur();
+    if (document.activeElement) document.activeElement.blur();
+
+    if (input.value === CLAN_PASS) {
+        isAdmin = true;
+        input.value = "";
+        document.getElementById("loginBox").classList.remove("active");
+        document.body.classList.add("is-admin");
+        document.getElementById("adminPanel").classList.add("active");
+        document.getElementById("roleBadge").textContent = "Modo: Edición (Oficial / Líder)";
+        document.getElementById("roleBadge").classList.add("badge-admin");
+        document.getElementById("btnToggleAdmin").textContent = "Salir de Edición";
+    } else {
+        alert("Clave incorrecta.");
+        input.value = "";
+    }
+}
+
+function closeLoginBox() {
+    const input = document.getElementById("adminPassInput");
+    input.blur();
+    input.value = "";
+    document.getElementById("loginBox").classList.remove("active");
 }
 
 function registerSelf() {
@@ -87,17 +117,6 @@ function registerSelf() {
     document.getElementById("pName").value = "";
     document.getElementById("pReso").value = "";
 }
-function sendAllToBench() {
-    if (confirm("¿Mover a TODOS los jugadores de las filas de regreso a la Banca?")) {
-        roster.forEach(p => { p.row = 0; p.group = 0; });
-        saveAndRender();
-    }
-}
-
-// Carries principales fijos por sala (en minúsculas para evitar errores de mayúsculas)
-
-
-// Roles obligatorios por sala (Tank prioriza Druida; respaldo Cruzado o Bárbaro)
 const ROLES_OBLIGATORIOS = [
     {
         nombre: "Tank",
@@ -135,82 +154,90 @@ function sortByPriority(list) {
     });
 }
 
+function sendAllToBench() {
+    if (confirm("¿Mover a TODOS los jugadores de las salas de regreso a la Banca?")) {
+        roster.forEach(p => { p.row = 0; p.group = 0; });
+        saveAndRender();
+    }
+}
+
 function autoFillBoard() {
-    if (!confirm("Se armarán las 4 salas de forma EQUILIBRADA:\n1. Reparto en zig-zag (Serpiente) para no amontonar toda la resonancia en una sola sala\n2. Mínimo 1 Tank (Druida o respaldo Cruzado/Bárbaro), 1 Mago, 1 Bárbaro, 1 Cazador de Demonios y 1 Cruzado por sala\n3. Prioridad por Historial de asistencia + Resonancia\n\n¿Deseas continuar?")) {
+    if (!confirm("Se armarán las salas por RANGO DE PODER (Sublime -> Eminente -> Célebre -> Imponente) y se equilibrarán los 3 grupos de 8 dentro de cada sala:\n1. Roles obligatorios por sala (Tank Druida o respaldo Cruzado/Bárbaro, Mago, Bárbaro, DH, Cruzado; +2000 reso en Sublime)\n2. Llenado en cascada por Historial + Resonancia\n3. Reparto en zig-zag entre Grupo 1, 2 y 3 para igualar promedios\n\n¿Continuar?")) {
         return;
     }
 
     roster.forEach(p => { p.row = 0; p.group = 0; });
 
-    // Jugadores disponibles ordenados por historial y resonancia
     let pool = sortByPriority(roster.filter(p => p.assist !== "No asistiré"));
     const salas = { 1: [], 2: [], 3: [], 4: [] };
 
-    // PASO 1: Asignar 1 Carry fuerte a cada sala (1 -> 2 -> 3 -> 4)
     for (let r = 1; r <= 4; r++) {
+        if (pool.length === 0) break;
+        const minReso = (r === 1) ? 2000 : 0;
+
         if (pool.length > 0 && salas[r].length < 24) {
             salas[r].push(pool.shift());
         }
-    }
 
-    // PASO 2: Cubrir roles obligatorios en cada sala
-    for (let r = 1; r <= 4; r++) {
         ROLES_OBLIGATORIOS.forEach(rol => {
             if (salas[r].length >= 24) return;
-
-            // Verifica si la sala ya tiene una clase principal de este rol
             const yaTienePrincipal = salas[r].some(p => rol.principales.includes(p.pClass.toLowerCase()));
             if (yaTienePrincipal) return;
 
-            // Busca primero clase principal (ej. Druida para Tank)
-            let idx = pool.findIndex(p => rol.principales.includes(p.pClass.toLowerCase()));
+            let idx = pool.findIndex(p =>
+                rol.principales.includes(p.pClass.toLowerCase()) &&
+                (parseInt(p.reso) || 0) >= minReso
+            );
 
-            // Si no hay clase principal, busca en respaldo (ej. Cruzado o Bárbaro para Tank)
             if (idx === -1 && rol.respaldo.length > 0) {
-                idx = pool.findIndex(p => rol.respaldo.includes(p.pClass.toLowerCase()));
+                idx = pool.findIndex(p =>
+                    rol.respaldo.includes(p.pClass.toLowerCase()) &&
+                    (parseInt(p.reso) || 0) >= minReso
+                );
             }
 
             if (idx !== -1) {
                 salas[r].push(pool.splice(idx, 1)[0]);
             }
         });
-    }
 
-    // PASO 3: Rellenar cupos restantes en SERPIENTE (1->2->3->4 y 4->3->2->1) para equilibrar resonancia
-    let direccion = 1;
-    let salaActual = 1;
-
-    while (pool.length > 0 && (salas[1].length < 24 || salas[2].length < 24 || salas[3].length < 24 || salas[4].length < 24)) {
-        if (salas[salaActual].length < 24) {
-            salas[salaActual].push(pool.shift());
-        }
-
-        salaActual += direccion;
-        if (salaActual > 4) {
-            salaActual = 4;
-            direccion = -1;
-        } else if (salaActual < 1) {
-            salaActual = 1;
-            direccion = 1;
+        while (salas[r].length < 24 && pool.length > 0) {
+            salas[r].push(pool.shift());
         }
     }
 
-    // PASO 4: Ordenar cada sala internamente y dividir en Grupo 1, Grupo 2 y Grupo 3
     let totalAsignados = 0;
     for (let r = 1; r <= 4; r++) {
-        sortByPriority(salas[r]).forEach((player, idx) => {
-            player.row = r;
-            player.group = Math.floor(idx / 8) + 1;
-            totalAsignados++;
+        const ordenadosSala = sortByPriority(salas[r]);
+        const grupos = { 1: [], 2: [], 3: [] };
+        let gActual = 1;
+        let dir = 1;
+
+        ordenadosSala.forEach(player => {
+            grupos[gActual].push(player);
+            gActual += dir;
+            if (gActual > 3) {
+                gActual = 3;
+                dir = -1;
+            } else if (gActual < 1) {
+                gActual = 1;
+                dir = 1;
+            }
         });
+
+        for (let g = 1; g <= 3; g++) {
+            grupos[g].forEach(player => {
+                player.row = r;
+                player.group = g;
+                totalAsignados++;
+            });
+        }
     }
 
     saveAndRender();
     const benched = roster.filter(p => p.row === 0).length;
-    alert("¡Tablero equilibrado con éxito!\n• Asignados en salas: " + totalAsignados + "\n• Quedaron en Banca: " + benched);
+    alert("¡Alineación generada!\n• Asignados en salas: " + totalAsignados + "\n• Quedaron en Banca: " + benched);
 }
-
-
 
 function movePlayer(id, newRow, newGroup) {
     newRow = parseInt(newRow);
@@ -243,7 +270,7 @@ function movePlayer(id, newRow, newGroup) {
 
     const targetMembers = roster.filter(p => p.row === newRow && p.group === newGroup && p.id !== id);
     if (targetMembers.length >= 8) {
-        alert("El Grupo " + newGroup + " de la Fila " + newRow + " ya tiene sus 8 cupos llenos.");
+        alert("El Grupo " + newGroup + " de la sala " + ROW_NAMES[newRow] + " ya tiene sus 8 cupos llenos.");
         renderBoard();
         return;
     }
@@ -278,10 +305,8 @@ function clearBench() {
 }
 
 function clearAssistanceOnly() {
-    if (confirm("¿Reiniciar la asistencia de TODOS a 'Sin responder' SIN sumar puntos al historial?\n(Ideal para borrar pruebas o reiniciar antes de abrir convocatoria).")) {
-        roster.forEach(p => {
-            p.assist = "Sin responder";
-        });
+    if (confirm("¿Reiniciar la asistencia de TODOS a 'Sin responder' SIN sumar puntos al historial?")) {
+        roster.forEach(p => { p.assist = "Sin responder"; });
         saveAndRender();
         alert("Asistencias limpiadas. Todos están en 'Sin responder'.");
     }
@@ -313,6 +338,7 @@ function generateAbsenceReport() {
     document.getElementById("reportText").value = text;
     document.getElementById("reportBox").classList.add("active");
     document.getElementById("importBox").classList.remove("active");
+    document.getElementById("exMembersBox").classList.remove("active");
 }
 
 function copyReport() {
@@ -325,7 +351,9 @@ function copyReport() {
 function toggleImportBox() {
     document.getElementById("importBox").classList.toggle("active");
     document.getElementById("reportBox").classList.remove("active");
+    document.getElementById("exMembersBox").classList.remove("active");
 }
+
 function importWhatsAppList() {
     const rawText = document.getElementById("bulkText").value.trim();
     if (!rawText) {
@@ -372,21 +400,34 @@ function importWhatsAppList() {
 
     const validNames = parsedList.map(p => p.name.toLowerCase());
     const missingPlayers = roster.filter(p => !validNames.includes(p.name.toLowerCase()));
-    let removed = 0;
+    let archivedCount = 0;
 
     if (missingPlayers.length > 0) {
-        const confirmDelete = confirm(
-            "Se detectaron " + missingPlayers.length + " jugador(es) que ya no están en esta nueva lista (" +
-            missingPlayers.map(p => p.name).join(", ") + ").\n\n¿Deseas eliminarlos automáticamente del tablero?"
+        const confirmArchive = confirm(
+            "Se detectaron " + missingPlayers.length + " jugador(es) que ya no están en esta lista (" +
+            missingPlayers.map(p => p.name).join(", ") + ").\n\n¿Deseas moverlos al Historial de Exmiembros y sacarlos del tablero activo?"
         );
-        if (confirmDelete) {
+        if (confirmArchive) {
+            const today = new Date().toLocaleDateString("es-PE");
+            missingPlayers.forEach(mp => {
+                exMembers = exMembers.filter(ex => ex.name.toLowerCase() !== mp.name.toLowerCase());
+                exMembers.push({
+                    id: mp.id,
+                    name: mp.name,
+                    pClass: mp.pClass,
+                    reso: mp.reso,
+                    wars: mp.wars || 0,
+                    leftDate: today
+                });
+            });
             roster = roster.filter(p => validNames.includes(p.name.toLowerCase()));
-            removed = missingPlayers.length;
+            archivedCount = missingPlayers.length;
         }
     }
 
     let added = 0;
     let updated = 0;
+    let returned = 0;
 
     parsedList.forEach((item, index) => {
         const existing = roster.find(p => p.name.toLowerCase() === item.name.toLowerCase());
@@ -395,17 +436,26 @@ function importWhatsAppList() {
             if (item.pClass !== "Por definir") existing.pClass = item.pClass;
             updated++;
         } else {
+            const exIndex = exMembers.findIndex(ex => ex.name.toLowerCase() === item.name.toLowerCase());
+            let prevWars = 0;
+            if (exIndex !== -1) {
+                prevWars = exMembers[exIndex].wars || 0;
+                exMembers.splice(exIndex, 1);
+                returned++;
+            } else {
+                added++;
+            }
+
             roster.push({
                 id: Date.now() + index,
                 name: item.name,
                 pClass: item.pClass,
                 reso: item.reso,
                 assist: "Sin responder",
-                wars: 0,
+                wars: prevWars,
                 row: 0,
                 group: 0
             });
-            added++;
         }
     });
 
@@ -414,10 +464,72 @@ function importWhatsAppList() {
     document.getElementById("importBox").classList.remove("active");
     alert(
         "Sincronización completa:\n" +
-        "• Actualizados (misma fila/grupo): " + updated + "\n" +
+        "• Actualizados (misma sala/grupo): " + updated + "\n" +
         "• Nuevos enviados a Banca: " + added + "\n" +
-        "• Eliminados (ya no están en el clan): " + removed
+        "• Reincorporados con su historial previo: " + returned + "\n" +
+        "• Movidos a Historial de Exmiembros: " + archivedCount
     );
+}
+function toggleExMembersBox() {
+    document.getElementById("exMembersBox").classList.toggle("active");
+    document.getElementById("importBox").classList.remove("active");
+    document.getElementById("reportBox").classList.remove("active");
+    renderExMembers();
+}
+
+function restoreExMember(id) {
+    const idx = exMembers.findIndex(ex => ex.id === id);
+    if (idx === -1) return;
+    const ex = exMembers.splice(idx, 1)[0];
+    roster.push({
+        id: ex.id,
+        name: ex.name,
+        pClass: ex.pClass,
+        reso: ex.reso,
+        assist: "Sin responder",
+        wars: ex.wars || 0,
+        row: 0,
+        group: 0
+    });
+    saveAndRender();
+    alert(ex.name + " ha sido reincorporado a la Banca con su historial de " + (ex.wars || 0) + " guerras.");
+}
+
+function deleteExMemberForever(id) {
+    if (confirm("¿Borrar definitivamente este registro del historial de exmiembros?")) {
+        exMembers = exMembers.filter(ex => ex.id !== id);
+        saveAndRender();
+    }
+}
+
+function renderExMembers() {
+    const badge = document.getElementById("exCountBadge");
+    if (badge) badge.textContent = exMembers.length;
+
+    const container = document.getElementById("exMembersList");
+    const searchInput = document.getElementById("searchExInput");
+    if (!container) return;
+
+    const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
+    const filtered = exMembers.filter(ex => ex.name.toLowerCase().includes(query));
+
+    if (filtered.length === 0) {
+        container.innerHTML = '<span class="slot-empty">No hay exmiembros que coincidan con la búsqueda.</span>';
+        return;
+    }
+
+    container.innerHTML = filtered.map(ex =>
+        '<div class="slot-item no-assist">' +
+            '<div class="player-info">' +
+                '<strong>' + ex.name + ' <span style="color:var(--gold); font-size:0.8em;">🏅' + (ex.wars || 0) + '</span></strong>' +
+                '<span class="player-meta">' + ex.pClass + ' • Reso: ' + ex.reso + ' • Salida: ' + (ex.leftDate || "N/A") + '</span>' +
+            '</div>' +
+            '<div style="display:flex; gap:5px;">' +
+                '<button class="mini-select" onclick="restoreExMember(' + ex.id + ')" title="Volver a Banca">↩️ Reingresar</button>' +
+                '<button class="btn-del" style="display:inline-block;" onclick="deleteExMemberForever(' + ex.id + ')" title="Borrar definitivo">✖</button>' +
+            '</div>' +
+        '</div>'
+    ).join("");
 }
 
 const ROW_NAMES = {
@@ -501,11 +613,15 @@ function renderBoard() {
     container.innerHTML = "";
 
     for (let r = 1; r <= 4; r++) {
-        const rowCount = roster.filter(p => p.row === r).length;
+        const rowMembers = roster.filter(p => p.row === r);
+        const rowTotalReso = rowMembers.reduce((sum, p) => sum + (parseInt(p.reso) || 0), 0);
+        const rowAvgReso = rowMembers.length ? Math.round(rowTotalReso / rowMembers.length) : 0;
         let groupsHTML = "";
 
         for (let g = 1; g <= 3; g++) {
             const members = roster.filter(p => p.row === r && p.group === g);
+            const grpTotalReso = members.reduce((sum, p) => sum + (parseInt(p.reso) || 0), 0);
+            const grpAvgReso = members.length ? Math.round(grpTotalReso / members.length) : 0;
             let slotsHTML = "";
 
             for (let s = 0; s < 8; s++) {
@@ -525,7 +641,10 @@ function renderBoard() {
             }
 
             groupsHTML += '<div class="group-card">' +
-                '<div class="group-title"><span>Grupo ' + g + '</span><span>' + members.length + ' / 8</span></div>' +
+                '<div class="group-title">' +
+                    '<span>Grupo ' + g + ' <small style="color:var(--text-muted); font-weight:normal;">(Prom: ' + grpAvgReso + ' | Tot: ' + grpTotalReso.toLocaleString() + ')</small></span>' +
+                    '<span>' + members.length + ' / 8</span>' +
+                '</div>' +
                 '<ul class="slot-list">' + slotsHTML + '</ul>' +
             '</div>';
         }
@@ -533,7 +652,7 @@ function renderBoard() {
         container.innerHTML += '<section class="row-section">' +
             '<div class="row-header">' +
                 '<div class="row-title">' + ROW_NAMES[r] + '</div>' +
-                '<span class="badge-status">' + rowCount + ' / 24 jugadores</span>' +
+                '<span class="badge-status">Prom: ' + rowAvgReso + ' | Total: ' + rowTotalReso.toLocaleString() + ' • ' + rowMembers.length + ' / 24</span>' +
             '</div>' +
             '<div class="groups-grid">' + groupsHTML + '</div>' +
         '</section>';
