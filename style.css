@@ -211,4 +211,16 @@ body.is-admin .move-controls { display: flex; }
     border-radius: 5px;
     margin-top: 6px;
 }
+.login-box {
+    display: none;
+    background-color: var(--bg-card);
+    border-bottom: 2px solid var(--gold);
+    padding: 12px 20px;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.login-box.active { display: flex; }
+.login-box input { max-width: 220px; }
 
