@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Espada Negra | Guerra de Clanes</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <div class="brand">
+        <svg viewBox="0 0 24 24"><path d="M6.92 5H5l9 9l1-.94m4.96 6.06l-.84.84a.996.996 0 0 1-1.41 0l-3.12-3.12l-2.68 2.66l-1.41-1.41l1.42-1.42L3 7.75V3h4.75l8.92 8.92l1.42-1.42l1.41 1.41l-2.67 2.67l3.12 3.12c.4.4.4 1.03.01 1.42Z"/></svg>
+        <div>
+            <h1>Espada <span>Negra</span></h1>
+            <div class="subtitle">Organización Guerra de Clanes • Diablo Immortal</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <span id="roleBadge" class="badge-status">Modo: Miembro (Registro y Lectura)</span>
+        <button id="btnToggleAdmin" onclick="toggleAdminMode()">Acceso Oficial / Líder</button>
+    </div>
+</header>
+
+<!-- Formulario público para que cada miembro registre o actualice su asistencia -->
+<section class="member-panel">
+    <h3>🛡️ Registro de Asistencia (Para todos los miembros)</h3>
+    <p class="panel-hint">Ingresa el nombre exacto de tu personaje para registrarte o actualizar si asistirás.</p>
+    <div class="form-grid">
+        <input type="text" id="pName" placeholder="Nombre exacto en el juego">
+        <select id="pClass">
+            <option value="Bárbaro">Bárbaro</option>
+            <option value="Mago">Mago</option>
+            <option value="Cazador de Demonios">Cazador de Demonios</option>
+            <option value="Cruzado">Cruzado</option>
+            <option value="Nigromante">Nigromante</option>
+            <option value="Monje">Monje</option>
+            <option value="Caballero de Sangre">Caballero de Sangre</option>
+            <option value="Tempest">Tempest</option>
+            <option value="Conjurador">Conjurador</option>
+        </select>
+        <input type="number" id="pReso" placeholder="Resonancia (ej. 2500)">
+        <select id="pAssist">
+            <option value="Asistiré">✅ Asistiré</option>
+            <option value="No asistiré">❌ No asistiré</option>
+        </select>
+        <button class="btn-primary" onclick="registerSelf()">Guardar mi Asistencia</button>
+    </div>
+</section>
+
+<!-- Panel exclusivo para Líder / Oficiales -->
+<section id="adminPanel" class="admin-panel">
+    <div class="admin-top">
+        <h3>⚔️ Herramientas de Líder y Oficiales</h3>
+               <div class="admin-actions">
+            <button class="btn-primary" onclick="autoFillBoard()">⚡ Auto-Armar (Asistencia + Reso)</button>
+            <button onclick="sendAllToBench()">↩️ Mandar Todos a Banca</button>
+            <button onclick="toggleImportBox()">📥 Importar Lista de WhatsApp</button>
+            <button onclick="generateAbsenceReport()">📋 Reporte de Inasistencias</button>
+            <button class="btn-danger" onclick="resetAssistance()">🔄 Cerrar Guerra (+1 Historial)</button>
+        </div>
+
+    <!-- Cuadro para pegar mensaje de WhatsApp -->
+    <div id="importBox" class="report-box">
+        <p class="panel-hint">Pega aquí el mensaje de WhatsApp (ej. "1. Arthas - 3200" o "Kaelen 2850"). Se agregarán directo a la Banca:</p>
+        <textarea id="bulkText" rows="6" placeholder="Pega la lista completa del clan aquí..."></textarea>
+        <button class="btn-primary" onclick="importWhatsAppList()">Procesar y Mandar a la Banca</button>
+    </div>
+
+    <!-- Cuadro de reporte post-guerra -->
+    <div id="reportBox" class="report-box">
+        <textarea id="reportText" rows="5" readonly></textarea>
+        <button class="btn-primary" onclick="copyReport()">Copiar Lista</button>
+    </div>
+</section>
+
+
+<!-- Banca de jugadores sin fila asignada -->
+<section class="container">
+    <div class="row-section bench-section">
+        <div class="row-header">
+            <span class="row-title">📋 Jugadores Registrados (Sin Fila Asignada)</span>
+            <div style="display:flex; gap:8px; align-items:center;">
+    <span id="benchCount" class="badge-status">0 jugadores</span>
+    <button class="btn-danger" style="padding:4px 8px; font-size:0.75rem;" onclick="clearBench()">🗑️ Vaciar Banca</button>
+</div>
+        </div>
+        <div id="benchGrid" class="bench-grid"></div>
+    </div>
+</section>
+
+<!-- Tablero de 4 Filas x 3 Grupos de 8 -->
+<main class="container" id="boardContainer"></main>
+
+<script>
+    var base = "https://www" + ".gstatic" + ".com/firebasejs/10.12.2/";
+    document.write('<scr' + 'ipt src="' + base + 'firebase-app-compat.js"><\/scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="' + base + 'firebase-firestore-compat.js"><\/scr' + 'ipt>');
+</script>
+<script src="app.js"></script>
+</body>
+</html>
+
