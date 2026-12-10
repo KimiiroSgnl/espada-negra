@@ -94,39 +94,123 @@ function sendAllToBench() {
     }
 }
 
+// Carries principales fijos por sala (en minúsculas para evitar errores de mayúsculas)
+
+
+// Roles obligatorios por sala (Tank prioriza Druida; respaldo Cruzado o Bárbaro)
+const ROLES_OBLIGATORIOS = [
+    {
+        nombre: "Tank",
+        principales: ["druida"],
+        respaldo: ["cruzado", "guerrero divino", "bárbaro", "barbaro"]
+    },
+    {
+        nombre: "Mago",
+        principales: ["mago", "arcanista"],
+        respaldo: []
+    },
+    {
+        nombre: "Bárbaro",
+        principales: ["bárbaro", "barbaro"],
+        respaldo: []
+    },
+    {
+        nombre: "DH",
+        principales: ["cazador de demonios"],
+        respaldo: []
+    },
+    {
+        nombre: "Cruzado",
+        principales: ["cruzado", "guerrero divino"],
+        respaldo: []
+    }
+];
+
+function sortByPriority(list) {
+    return list.sort((a, b) => {
+        if ((b.wars || 0) !== (a.wars || 0)) {
+            return (b.wars || 0) - (a.wars || 0);
+        }
+        return (parseInt(b.reso) || 0) - (parseInt(a.reso) || 0);
+    });
+}
+
 function autoFillBoard() {
-    if (!confirm("Se acomodarán automáticamente todos los jugadores disponibles (excluyendo 'No asistiré') ordenados por:\n1. Historial de asistencias\n2. Mayor Resonancia\n\n¿Deseas continuar?")) {
+    if (!confirm("Se armarán las 4 salas de forma EQUILIBRADA:\n1. Reparto en zig-zag (Serpiente) para no amontonar toda la resonancia en una sola sala\n2. Mínimo 1 Tank (Druida o respaldo Cruzado/Bárbaro), 1 Mago, 1 Bárbaro, 1 Cazador de Demonios y 1 Cruzado por sala\n3. Prioridad por Historial de asistencia + Resonancia\n\n¿Deseas continuar?")) {
         return;
     }
 
     roster.forEach(p => { p.row = 0; p.group = 0; });
 
-    const eligible = roster
-        .filter(p => p.assist !== "No asistiré")
-        .sort((a, b) => {
-            if ((b.wars || 0) !== (a.wars || 0)) {
-                return (b.wars || 0) - (a.wars || 0);
-            }
-            return (parseInt(b.reso) || 0) - (parseInt(a.reso) || 0);
-        });
+    // Jugadores disponibles ordenados por historial y resonancia
+    let pool = sortByPriority(roster.filter(p => p.assist !== "No asistiré"));
+    const salas = { 1: [], 2: [], 3: [], 4: [] };
 
-    let index = 0;
+    // PASO 1: Asignar 1 Carry fuerte a cada sala (1 -> 2 -> 3 -> 4)
     for (let r = 1; r <= 4; r++) {
-        for (let g = 1; g <= 3; g++) {
-            for (let s = 0; s < 8; s++) {
-                if (index < eligible.length) {
-                    eligible[index].row = r;
-                    eligible[index].group = g;
-                    index++;
-                }
-            }
+        if (pool.length > 0 && salas[r].length < 24) {
+            salas[r].push(pool.shift());
         }
+    }
+
+    // PASO 2: Cubrir roles obligatorios en cada sala
+    for (let r = 1; r <= 4; r++) {
+        ROLES_OBLIGATORIOS.forEach(rol => {
+            if (salas[r].length >= 24) return;
+
+            // Verifica si la sala ya tiene una clase principal de este rol
+            const yaTienePrincipal = salas[r].some(p => rol.principales.includes(p.pClass.toLowerCase()));
+            if (yaTienePrincipal) return;
+
+            // Busca primero clase principal (ej. Druida para Tank)
+            let idx = pool.findIndex(p => rol.principales.includes(p.pClass.toLowerCase()));
+
+            // Si no hay clase principal, busca en respaldo (ej. Cruzado o Bárbaro para Tank)
+            if (idx === -1 && rol.respaldo.length > 0) {
+                idx = pool.findIndex(p => rol.respaldo.includes(p.pClass.toLowerCase()));
+            }
+
+            if (idx !== -1) {
+                salas[r].push(pool.splice(idx, 1)[0]);
+            }
+        });
+    }
+
+    // PASO 3: Rellenar cupos restantes en SERPIENTE (1->2->3->4 y 4->3->2->1) para equilibrar resonancia
+    let direccion = 1;
+    let salaActual = 1;
+
+    while (pool.length > 0 && (salas[1].length < 24 || salas[2].length < 24 || salas[3].length < 24 || salas[4].length < 24)) {
+        if (salas[salaActual].length < 24) {
+            salas[salaActual].push(pool.shift());
+        }
+
+        salaActual += direccion;
+        if (salaActual > 4) {
+            salaActual = 4;
+            direccion = -1;
+        } else if (salaActual < 1) {
+            salaActual = 1;
+            direccion = 1;
+        }
+    }
+
+    // PASO 4: Ordenar cada sala internamente y dividir en Grupo 1, Grupo 2 y Grupo 3
+    let totalAsignados = 0;
+    for (let r = 1; r <= 4; r++) {
+        sortByPriority(salas[r]).forEach((player, idx) => {
+            player.row = r;
+            player.group = Math.floor(idx / 8) + 1;
+            totalAsignados++;
+        });
     }
 
     saveAndRender();
     const benched = roster.filter(p => p.row === 0).length;
-    alert("¡Tablero armado!\n• Asignados en filas: " + index + "\n• Quedaron en Banca: " + benched);
+    alert("¡Tablero equilibrado con éxito!\n• Asignados en salas: " + totalAsignados + "\n• Quedaron en Banca: " + benched);
 }
+
+
 
 function movePlayer(id, newRow, newGroup) {
     newRow = parseInt(newRow);
