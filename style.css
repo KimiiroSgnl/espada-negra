@@ -224,3 +224,41 @@ body.is-admin .move-controls { display: flex; }
 .login-box.active { display: flex; }
 .login-box input { max-width: 220px; }
 
+/* Mejoras visuales de tarjetas de jugador */
+.slot-item.filled { border-left: 4px solid #2b8a3e; background-color: #19221c; }
+.slot-item.pending { border-left: 4px solid var(--border-steel); }
+.slot-item.no-assist { border-left: 4px solid #c92a2a; opacity: 0.6; }
+
+.player-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.player-name {
+    color: #ffffff;
+    font-size: 0.92rem;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+.reso-pill {
+    background-color: rgba(212, 175, 55, 0.15);
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    color: var(--gold);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+}
+.player-class {
+    font-size: 0.76rem;
+    color: #adb5bd;
+    margin-top: 2px;
+}
+.status-tag {
+    font-size: 0.7rem;
+    font-weight: 600;
+    margin-left: 4px;
+}
+.status-ok { color: #51cf66; }
+.status-no { color: #ff6b6b; }

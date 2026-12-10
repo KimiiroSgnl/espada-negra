@@ -602,6 +602,30 @@ function createMoveControls(player) {
     '</div>';
 }
 
+function formatPlayerCard(player, prefix) {
+    let statusClass = "pending";
+    let statusBadge = "";
+
+    if (player.assist === "Asistiré") {
+        statusClass = "filled";
+        statusBadge = '<span class="status-tag status-ok">● Confirmado</span>';
+    } else if (player.assist === "No asistiré") {
+        statusClass = "no-assist";
+        statusBadge = '<span class="status-tag status-no">● Ausente</span>';
+    }
+
+    const resoFormatted = (parseInt(player.reso) || 0).toLocaleString();
+
+    return '<div class="player-info">' +
+            '<div class="player-header">' +
+                '<span class="player-name">' + prefix + player.name + '</span>' +
+                '<span class="reso-pill">⚡ ' + resoFormatted + '</span>' +
+            '</div>' +
+            '<span class="player-class">' + player.pClass + statusBadge + '</span>' +
+        '</div>' +
+        createMoveControls(player);
+}
+
 function renderBoard() {
     const benchGrid = document.getElementById("benchGrid");
     const benchPlayers = roster
@@ -612,14 +636,8 @@ function renderBoard() {
 
     benchGrid.innerHTML = benchPlayers.length ? "" : '<span class="slot-empty">No hay jugadores en banca. Todos están asignados a una sala.</span>';
     benchPlayers.forEach(player => {
-        const statusClass = player.assist === "Asistiré" ? "filled" : "no-assist";
-        benchGrid.innerHTML += '<div class="slot-item ' + statusClass + '">' +
-            '<div class="player-info">' +
-                '<strong>' + player.name + ' <span style="color:var(--gold); font-size:0.8em;">🏅' + (player.wars || 0) + '</span></strong>' +
-                '<span class="player-meta">' + player.pClass + ' • Reso: ' + player.reso + ' • ' + player.assist + '</span>' +
-            '</div>' +
-            createMoveControls(player) +
-        '</div>';
+        const statusClass = player.assist === "Asistiré" ? "filled" : (player.assist === "No asistiré" ? "no-assist" : "pending");
+        benchGrid.innerHTML += '<div class="slot-item ' + statusClass + '">' + formatPlayerCard(player, "") + '</div>';
     });
 
     const container = document.getElementById("boardContainer");
@@ -640,14 +658,8 @@ function renderBoard() {
             for (let s = 0; s < 8; s++) {
                 const player = members[s];
                 if (player) {
-                    const statusClass = player.assist === "Asistiré" ? "filled" : "no-assist";
-                    slotsHTML += '<li class="slot-item ' + statusClass + '">' +
-                        '<div class="player-info">' +
-                            '<strong>' + (s + 1) + '. ' + player.name + ' <span style="color:var(--gold); font-size:0.8em;">🏅' + (player.wars || 0) + '</span></strong>' +
-                            '<span class="player-meta">' + player.pClass + ' • Reso: ' + player.reso + ' • ' + player.assist + '</span>' +
-                        '</div>' +
-                        createMoveControls(player) +
-                    '</li>';
+                    const statusClass = player.assist === "Asistiré" ? "filled" : (player.assist === "No asistiré" ? "no-assist" : "pending");
+                    slotsHTML += '<li class="slot-item ' + statusClass + '">' + formatPlayerCard(player, (s + 1) + ". ") + '</li>';
                 } else {
                     slotsHTML += '<li class="slot-item"><span class="slot-empty">' + (s + 1) + '. Cupo disponible</span></li>';
                 }
@@ -655,7 +667,7 @@ function renderBoard() {
 
             groupsHTML += '<div class="group-card">' +
                 '<div class="group-title">' +
-                    '<span>Grupo ' + g + ' <small style="color:var(--text-muted); font-weight:normal;">(Prom: ' + grpAvgReso + ' | Tot: ' + grpTotalReso.toLocaleString() + ')</small></span>' +
+                    '<span>Grupo ' + g + ' <small style="color:var(--text-muted); font-weight:normal;">(Prom: ' + grpAvgReso.toLocaleString() + ' | Tot: ' + grpTotalReso.toLocaleString() + ')</small></span>' +
                     '<span>' + members.length + ' / 8</span>' +
                 '</div>' +
                 '<ul class="slot-list">' + slotsHTML + '</ul>' +
@@ -665,7 +677,7 @@ function renderBoard() {
         container.innerHTML += '<section class="row-section">' +
             '<div class="row-header">' +
                 '<div class="row-title">' + ROW_NAMES[r] + '</div>' +
-                '<span class="badge-status">Prom: ' + rowAvgReso + ' | Total: ' + rowTotalReso.toLocaleString() + ' • ' + rowMembers.length + ' / 24</span>' +
+                '<span class="badge-status">Prom: ' + rowAvgReso.toLocaleString() + ' | Total: ' + rowTotalReso.toLocaleString() + ' • ' + rowMembers.length + ' / 24</span>' +
             '</div>' +
             '<div class="groups-grid">' + groupsHTML + '</div>' +
         '</section>';
