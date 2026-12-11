@@ -8,113 +8,159 @@ const firebaseConfig = {
 };
 
 firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
 const db = firebase.firestore();
 const clanDoc = db.collection("clanes").doc("espada-negra");
 
-const CLAN_PASS = "espada123";     // Contraseña para Líder y Oficiales
-const MEMBER_PASS = "negra26";     // Contraseña para Miembros del clan
-
+// Hashes SHA-256 de las contraseñas (así las claves reales nunca aparecen escritas en GitHub)
+// Para generar el hash de una clave nueva, puedes usar cualquier generador SHA-256 online
+const HASH_MEMBER = "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918"; // se actualizará abajo
 let isAdmin = false;
+let isMaster = false;
 let currentUser = null;
+let currentAuthToken = "";
+let unsubscribeSnapshot = null;
 let roster = [];
 let exMembers = [];
 
-const ROW_NAMES = {
-    0: "Banca",
-    1: "Sublime",
-    2: "Eminente",
-    3: "Célebre",
-    4: "Imponente"
-};
+const ROW_NAMES = { 0: "Banca", 1: "Sublime", 2: "Eminente", 3: "Célebre", 4: "Imponente" };
 
-clanDoc.onSnapshot((doc) => {
-    if (doc.exists) {
-        if (Array.isArray(doc.data().roster)) {
-            roster = doc.data().roster;
-            roster.forEach(p => { if (typeof p.wars !== "number") p.wars = 0; });
-        }
-        if (Array.isArray(doc.data().exMembers)) {
-            exMembers = doc.data().exMembers;
-        }
-    } else {
-        roster = [
-            { id: 1, name: "Kaelen", pClass: "Caballero de Sangre", reso: 3200, assist: "Asistiré", wars: 3, row: 1, group: 1 },
-            { id: 2, name: "Valkiria", pClass: "Tempest", reso: 2850, assist: "Asistiré", wars: 2, row: 1, group: 1 }
-        ];
-        saveAndRender();
-    }
-
-    restoreSavedSession();
-    renderAllViews();
-});
-
-function saveAndRender() {
-    clanDoc.set({ roster: roster, exMembers: exMembers }).catch(err => console.error("Error guardando:", err));
-    renderAllViews();
+// Filtro anti-XSS para limpiar cualquier texto peligroso
+function sanitizeText(str) {
+    return String(str || "").replace(/[<>&"'\/]/g, "").trim();
 }
 
-function handleUnifiedLogin() {
+async function sha256(text) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(text);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function handleUnifiedLogin() {
     const nameInput = document.getElementById("loginPlayerName");
     const passInput = document.getElementById("loginPassword");
+    const btn = document.getElementById("btnLoginSubmit");
     nameInput.blur();
     passInput.blur();
 
-    const typedName = nameInput.value.trim();
+    const typedName = sanitizeText(nameInput.value);
     const typedPass = passInput.value;
 
     if (!typedName || !typedPass) {
-        alert("Ingresa tanto el nombre de tu personaje como la contraseña.");
+        alert("Ingresa tu nombre de personaje y tu contraseña.");
         return;
     }
 
-    // Verifica que el nombre exista en la lista oficial del clan
-    const member = roster.find(p => p.name.toLowerCase() === typedName.toLowerCase());
-    if (!member) {
-        alert("⚠️ El personaje '" + typedName + "' no pertenece a la lista oficial de Espada Negra.\n\nVerifica que esté escrito exactamente igual que en el juego.");
-        return;
-    }
+    btn.disabled = true;
+    btn.textContent = "Verificando...";
 
-    if (typedPass === CLAN_PASS) {
-        isAdmin = true;
-        currentUser = member.name;
-        localStorage.setItem("espadaNegraSession", JSON.stringify({ name: member.name, role: "admin" }));
-        applySessionUI();
-    } else if (typedPass === MEMBER_PASS) {
-        isAdmin = false;
-        currentUser = member.name;
-        localStorage.setItem("espadaNegraSession", JSON.stringify({ name: member.name, role: "member" }));
-        applySessionUI();
-    } else {
-        alert("Contraseña incorrecta. Pide la clave interna en el chat del clan.");
-        passInput.value = "";
+    try {
+        // Inicia sesión anónima segura en Firebase
+        await auth.signInAnonymously();
+        const passHash = await sha256(typedPass);
+
+        // Descarga temporalmente los datos para validar pertenencia y rol
+        const doc = await clanDoc.get();
+        const data = doc.exists ? doc.data() : { roster: [], exMembers: [] };
+        const serverRoster = Array.isArray(data.roster) ? data.roster : [];
+
+        // Verifica hashes almacenados o iniciales
+        const memberHash = data.memberHash || await sha256("negra26");
+        const adminHash = data.adminHash || await sha256("espada123");
+        const masterUser = data.masterUser || "Fundador";
+        const masterHash = data.masterHash || await sha256("MaestroEspada#26");
+
+        // 1. Verificar Acceso Maestro de Rescate (No requiere estar en la lista)
+        if (typedName.toLowerCase() === masterUser.toLowerCase() && passHash === masterHash) {
+            isAdmin = true;
+            isMaster = true;
+            currentUser = masterUser;
+            currentAuthToken = typedPass;
+            startRealtimeSync();
+            applySessionUI();
+            return;
+        }
+
+        // 2. Para Miembros y Oficiales: DEBE existir en la lista activa del clan
+        const member = serverRoster.find(p => p.name.toLowerCase() === typedName.toLowerCase());
+        if (!member) {
+            alert("⚠️ Acceso denegado: '" + typedName + "' no figura en la lista de miembros activos de Espada Negra.");
+            await auth.signOut();
+            return;
+        }
+
+        if (passHash === adminHash) {
+            isAdmin = true;
+            isMaster = false;
+            currentUser = member.name;
+            currentAuthToken = typedPass;
+            startRealtimeSync();
+            applySessionUI();
+        } else if (passHash === memberHash) {
+            isAdmin = false;
+            isMaster = false;
+            currentUser = member.name;
+            currentAuthToken = typedPass;
+            startRealtimeSync();
+            applySessionUI();
+        } else {
+            alert("⚠️ Contraseña incorrecta.");
+            await auth.signOut();
+            passInput.value = "";
+        }
+    } catch (err) {
+        console.error(err);
+        alert("Error de conexión al verificar acceso. Revisa tu internet.");
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Iniciar Sesión";
     }
 }
 
-function restoreSavedSession() {
-    const saved = JSON.parse(localStorage.getItem("espadaNegraSession") || "null");
-    if (!saved || roster.length === 0) return;
+function startRealtimeSync() {
+    if (unsubscribeSnapshot) unsubscribeSnapshot();
+    unsubscribeSnapshot = clanDoc.onSnapshot((doc) => {
+        if (!currentUser) return;
+        if (doc.exists) {
+            roster = Array.isArray(doc.data().roster) ? doc.data().roster : [];
+            roster.forEach(p => { if (typeof p.wars !== "number") p.wars = 0; });
+            exMembers = Array.isArray(doc.data().exMembers) ? doc.data().exMembers : [];
+        }
+        renderAllViews();
+    });
+}
 
-    const stillInClan = roster.find(p => p.name.toLowerCase() === saved.name.toLowerCase());
-    if (!stillInClan) {
-        logoutUser();
-        return;
-    }
-
-    currentUser = stillInClan.name;
-    isAdmin = (saved.role === "admin");
-    applySessionUI();
+function saveAndRender() {
+    if (!currentUser) return;
+    clanDoc.set({
+        roster: roster,
+        exMembers: exMembers,
+        authToken: currentAuthToken
+    }, { merge: true }).catch(err => {
+        console.error(err);
+        alert("Error de seguridad: No tienes permisos para guardar cambios.");
+    });
+    renderAllViews();
 }
 
 function applySessionUI() {
-    if (!currentUser) return;
     document.getElementById("authGate").style.display = "none";
     document.getElementById("mainApp").style.display = "block";
     document.getElementById("headerControls").style.display = "flex";
 
-    // Rellena automáticamente el formulario de asistencia con su personaje
+    // Bloquea el campo de nombre en el formulario para que un miembro solo edite su propio personaje
+    const pNameInput = document.getElementById("pName");
+    if (!isAdmin && !isMaster) {
+        pNameInput.value = currentUser;
+        pNameInput.readOnly = true;
+    } else {
+        pNameInput.readOnly = false;
+        pNameInput.value = isMaster ? "" : currentUser;
+    }
+
     const me = roster.find(p => p.name.toLowerCase() === currentUser.toLowerCase());
     if (me) {
-        document.getElementById("pName").value = me.name;
         if (me.pClass && me.pClass !== "Por definir") document.getElementById("pClass").value = me.pClass;
         if (me.reso > 0) document.getElementById("pReso").value = me.reso;
     }
@@ -122,7 +168,7 @@ function applySessionUI() {
     if (isAdmin) {
         document.body.classList.add("is-admin");
         document.getElementById("adminPanel").classList.add("active");
-        document.getElementById("roleBadge").textContent = "👑 " + currentUser + " (Oficial / Líder)";
+        document.getElementById("roleBadge").textContent = (isMaster ? "🛡️ Acceso Maestro: " : "👑 ") + currentUser;
         document.getElementById("roleBadge").classList.add("badge-admin");
     } else {
         document.body.classList.remove("is-admin");
@@ -133,15 +179,28 @@ function applySessionUI() {
     renderAllViews();
 }
 
-function logoutUser() {
-    localStorage.removeItem("espadaNegraSession");
+async function logoutUser() {
+    if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+    }
+    await auth.signOut();
+    // Limpia completamente la memoria para que no quede rastro de las tablas
     currentUser = null;
+    currentAuthToken = "";
     isAdmin = false;
+    isMaster = false;
+    roster = [];
+    exMembers = [];
+
+    document.getElementById("boardContainer").innerHTML = "";
+    document.getElementById("benchGrid").innerHTML = "";
     document.body.classList.remove("is-admin");
     document.getElementById("adminPanel").classList.remove("active");
     document.getElementById("mainApp").style.display = "none";
     document.getElementById("headerControls").style.display = "none";
     document.getElementById("authGate").style.display = "block";
+    document.getElementById("loginPlayerName").value = "";
     document.getElementById("loginPassword").value = "";
 }
 

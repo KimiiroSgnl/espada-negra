@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Espada Negra | Guerra de Clanes</title>
-    <link rel="stylesheet" href="style.css?v=6">
+    <title>Espada Negra | Acceso Privado</title>
+    <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -23,14 +23,14 @@
     </div>
 </header>
 
-<!-- PANTALLA DE ACCESO ÚNICA (Nombre del clan + Contraseña) -->
+<!-- ÚNICA PANTALLA VISIBLE ANTES DE INICIAR SESIÓN -->
 <section id="authGate" class="member-panel auth-gate">
-    <h3>⚔️ Acceso Exclusivo - Clan Espada Negra</h3>
-    <p class="panel-hint">Ingresa el nombre exacto de tu personaje en el clan y la contraseña correspondiente.</p>
+    <h3>🔒 Acceso Restringido — Espada Negra</h3>
+    <p class="panel-hint">Ingresa tu nombre exacto del clan y tu clave de acceso.</p>
     <div class="auth-form">
-        <input type="text" id="loginPlayerName" placeholder="Nombre exacto de tu personaje">
-        <input type="password" id="loginPassword" placeholder="Contraseña (Miembro u Oficial)" onkeydown="if(event.key==='Enter') handleUnifiedLogin()">
-        <button class="btn-primary" onclick="handleUnifiedLogin()">Ingresar al Tablero</button>
+        <input type="text" id="loginPlayerName" placeholder="Nombre de personaje (o Usuario Maestro)" autocomplete="off">
+        <input type="password" id="loginPassword" placeholder="Contraseña" onkeydown="if(event.key==='Enter') handleUnifiedLogin()">
+        <button id="btnLoginSubmit" class="btn-primary" onclick="handleUnifiedLogin()">Iniciar Sesión</button>
     </div>
 </section>
 
@@ -168,6 +168,15 @@
     document.write('<scr' + 'ipt src="' + base + 'firebase-app-compat.js"><\/scr' + 'ipt>');
     document.write('<scr' + 'ipt src="' + base + 'firebase-firestore-compat.js"><\/scr' + 'ipt>');
 </script>
-<script src="app.js?v=6"></script>
+<script>
+    var base = "https://www" + ".gstatic" + ".com/firebasejs/10.12.2/";
+    document.write('<scr' + 'ipt src="' + base + 'firebase-app-compat.js"><\/scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="' + base + 'firebase-auth-compat.js"><\/scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="' + base + 'firebase-firestore-compat.js"><\/scr' + 'ipt>');
+</script>
+<script src="app.js?v=8"></script>
+</body>
+</html>
+<script src="app.js?v=8"></script>
 </body>
 </html>
