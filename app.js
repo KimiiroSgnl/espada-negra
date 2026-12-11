@@ -1,5 +1,5 @@
 const firebaseConfig = {
-    apiKey: "AIzaSyBixBOJ1wBQKBqxUvO-eDGnEtPMAycHvEo",
+    apiKey: "AIzaSyBixBOJ1wBQKBqxUvO-eDGnEtPMaYcHvEo",
     authDomain: "espada-6a7e4" + ".firebaseapp" + ".com",
     projectId: "espada-6a7e4",
     storageBucket: "espada-6a7e4" + ".firebasestorage" + ".app",
