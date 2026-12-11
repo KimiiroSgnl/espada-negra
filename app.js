@@ -111,7 +111,7 @@ async function handleUnifiedLogin() {
         }
     } catch (err) {
         console.error(err);
-        alert("Error de conexión al verificar acceso. Revisa tu internet.");
+        alert("Detalle técnico del error: " + (err.code || err.message || err));
     } finally {
         btn.disabled = false;
         btn.textContent = "Iniciar Sesión";
