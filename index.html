@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Espada Negra | Guerra de Clanes</title>
-        <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -17,123 +17,157 @@
         </div>
     </div>
 
-    <div class="controls">
-        <span id="roleBadge" class="badge-status">Modo: Miembro (Registro y Lectura)</span>
-        <button id="btnToggleAdmin" onclick="toggleAdminMode()">Acceso Oficial / Líder</button>
+    <div class="controls" id="headerControls" style="display:none;">
+        <span id="roleBadge" class="badge-status"></span>
+        <button onclick="logoutUser()">Cerrar Sesión</button>
     </div>
 </header>
 
-<!-- Cuadro de inicio de sesión móvil para Oficial / Líder -->
-<div id="loginBox" class="login-box">
-    <input type="password" id="adminPassInput" placeholder="Clave de Líder / Oficial" onkeydown="if(event.key==='Enter') confirmAdminLogin()">
-    <button class="btn-primary" onclick="confirmAdminLogin()">Entrar</button>
-    <button onclick="closeLoginBox()">Cancelar</button>
-</div>
-
-
-<!-- Cuadro de inicio de sesión móvil para Oficial / Líder -->
-<div id="loginBox" class="login-box">
-    <input type="password" id="adminPassInput" placeholder="Clave de Líder / Oficial" onkeydown="if(event.key==='Enter') confirmAdminLogin()">
-    <button class="btn-primary" onclick="confirmAdminLogin()">Entrar</button>
-    <button onclick="closeLoginBox()">Cancelar</button>
-</div>
-<!-- Buscador rápido de sala por nombre -->
-<section class="member-panel search-panel">
-    <h3>🔍 Buscar mi Sala de Guerra</h3>
-    <div class="search-row">
-        <input type="text" id="searchPlayerInput" placeholder="Escribe tu nombre en el juego..." oninput="searchPlayerRoom()">
-    </div>
-    <div id="searchResult" class="search-result"></div>
-</section>
-
-<!-- Formulario público para que cada miembro registre o actualice su asistencia -->
-<section class="member-panel">
-    <h3>🛡️ Registro de Asistencia (Para todos los miembros)</h3>
-    <p class="panel-hint">Ingresa el nombre exacto de tu personaje para registrarte o actualizar si asistirás.</p>
-    <div class="form-grid">
-        <input type="text" id="pName" placeholder="Nombre exacto en el juego">
-        <select id="pClass">
-            <option value="Bárbaro">Bárbaro</option>
-            <option value="Mago">Mago</option>
-            <option value="Cazador de Demonios">Cazador de Demonios</option>
-            <option value="Cruzado">Cruzado</option>
-            <option value="Nigromante">Nigromante</option>
-            <option value="Monje">Monje</option>
-            <option value="Caballero de Sangre">Caballero de Sangre</option>
-            <option value="Tempest">Tempest</option>
-            <option value="Conjurador">Conjurador</option>
-        </select>
-        <input type="number" id="pReso" placeholder="Resonancia (ej. 2500)">
-        <select id="pAssist">
-            <option value="Asistiré">✅ Asistiré</option>
-            <option value="No asistiré">❌ No asistiré</option>
-        </select>
-        <button class="btn-primary" onclick="registerSelf()">Guardar mi Asistencia</button>
+<!-- PANTALLA DE ACCESO ÚNICA (Nombre del clan + Contraseña) -->
+<section id="authGate" class="member-panel auth-gate">
+    <h3>⚔️ Acceso Exclusivo - Clan Espada Negra</h3>
+    <p class="panel-hint">Ingresa el nombre exacto de tu personaje en el clan y la contraseña correspondiente.</p>
+    <div class="auth-form">
+        <input type="text" id="loginPlayerName" placeholder="Nombre exacto de tu personaje">
+        <input type="password" id="loginPassword" placeholder="Contraseña (Miembro u Oficial)" onkeydown="if(event.key==='Enter') handleUnifiedLogin()">
+        <button class="btn-primary" onclick="handleUnifiedLogin()">Ingresar al Tablero</button>
     </div>
 </section>
 
-<!-- Panel exclusivo para Líder / Oficiales -->
-<section id="adminPanel" class="admin-panel">
-    <div class="admin-top">
-        <h3>⚔️ Herramientas de Líder y Oficiales</h3>
+<!-- CONTENIDO PRINCIPAL (Solo visible tras iniciar sesión) -->
+<div id="mainApp" style="display:none;">
+
+    <!-- Tarjeta personal del miembro conectado + Buscador -->
+    <section class="member-panel search-panel">
+        <div id="myStatusBanner" class="my-banner"></div>
+        <h3 style="margin-top:12px;">🔍 Buscar Sala de otro Miembro</h3>
+        <div class="search-row">
+            <input type="text" id="searchPlayerInput" placeholder="Escribe un nombre para ver qué sala le toca..." oninput="searchPlayerRoom()">
+        </div>
+        <div id="searchResult" class="search-result"></div>
+    </section>
+
+    <!-- Formulario de asistencia -->
+    <section class="member-panel">
+        <h3>🛡️ Confirmar mi Asistencia</h3>
+        <div class="form-grid">
+            <input type="text" id="pName" placeholder="Nombre en el juego">
+            <select id="pClass">
+                <option value="Bárbaro">Bárbaro</option>
+                <option value="Mago">Mago</option>
+                <option value="Cazador de Demonios">Cazador de Demonios</option>
+                <option value="Cruzado">Cruzado</option>
+                <option value="Nigromante">Nigromante</option>
+                <option value="Monje">Monje</option>
+                <option value="Caballero de Sangre">Caballero de Sangre</option>
+                <option value="Tempest">Tempest</option>
+                <option value="Conjurador">Conjurador</option>
+                <option value="Druida">Druida</option>
+            </select>
+            <input type="number" id="pReso" placeholder="Resonancia (ej. 2500)">
+            <select id="pAssist">
+                <option value="Asistiré">✅ Asistiré</option>
+                <option value="No asistiré">❌ No asistiré</option>
+            </select>
+            <button class="btn-primary" onclick="registerSelf()">Guardar Asistencia</button>
+        </div>
+    </section>
+
+    <!-- PANEL DE ADMINISTRACIÓN POR PESTAÑAS (Solo Líder / Oficiales) -->
+    <section id="adminPanel" class="admin-panel">
+        <h3>👑 Panel de Control — Líder y Oficiales</h3>
+        
+        <div class="tabs-bar">
+            <button class="tab-btn active" onclick="switchAdminTab('tabGestion', this)">⚙️ Gestión e Importar</button>
+            <button class="tab-btn" onclick="switchAdminTab('tabReso', this)">📊 Por Resonancia</button>
+            <button class="tab-btn" onclick="switchAdminTab('tabAsistencia', this)">🏅 Por Asistencia</button>
+            <button class="tab-btn" onclick="switchAdminTab('tabAusentes', this)">❌ Ausentes / Sin Responder</button>
+            <button class="tab-btn" onclick="switchAdminTab('tabEx', this)">📜 Exmiembros (<span id="exCountBadge">0</span>)</button>
+        </div>
+
+        <!-- PESTAÑA 1: Gestión e Importar -->
+        <div id="tabGestion" class="tab-content active">
             <div class="admin-actions">
-            <button class="btn-primary" onclick="autoFillBoard(false)">⚡ Auto-Armar (Todo el Clan)</button>
-            <button onclick="autoFillBoard(true)">⚖️ Reorganizar Solo Tablero</button>
-            <button onclick="sendAllToBench()">↩️ Mandar Tablero a Banca</button>
-            <button onclick="toggleImportBox()">📥 Importar Lista de WhatsApp</button>
-            <button onclick="generateAbsenceReport()">📋 Reporte de Inasistencias</button>
-            <button onclick="toggleExMembersBox()">📜 Historial Exmiembros (<span id="exCountBadge">0</span>)</button>
-            <button onclick="clearAssistanceOnly()">🧹 Limpiar Asistencias (Sin sumar)</button>
-            <button class="btn-danger" onclick="resetAssistance()">🔄 Cerrar Guerra (+1 Historial)</button>
+                <button class="btn-primary" onclick="autoFillBoard(false)">⚡ Auto-Armar (Todo el Clan)</button>
+                <button onclick="autoFillBoard(true)">⚖️ Reorganizar Solo Tablero</button>
+                <button onclick="sendAllToBench()">↩️ Mandar Tablero a Banca</button>
+                <button onclick="clearAssistanceOnly()">🧹 Limpiar Asistencias</button>
+                <button class="btn-danger" onclick="resetAssistance()">🔄 Cerrar Guerra (+1 Historial)</button>
+            </div>
+            <div style="margin-top:15px; border-top:1px solid var(--border-steel); padding-top:12px;">
+                <p class="panel-hint">📥 Importar o actualizar lista oficial desde WhatsApp:</p>
+                <textarea id="bulkText" rows="4" placeholder="Pega la lista completa del clan aquí..."></textarea>
+                <button class="btn-primary" style="margin-top:8px;" onclick="importWhatsAppList()">Procesar Lista de WhatsApp</button>
+            </div>
         </div>
 
+        <div style="margin-top:15px; border-top:1px solid var(--border-steel); padding-top:12px;">
+                <p class="panel-hint">✅ Verificar Asistentes Reales (Pega aquí los nombres extraídos de tus capturas de sala):</p>
+                <textarea id="realAssistText" rows="4" placeholder="Pega los nombres de quienes sí asistieron (uno por línea o separados por comas)..."></textarea>
+                <button class="btn-primary" style="margin-top:8px; background-color:#2b8a3e; border-color:#2b8a3e;" onclick="verifyRealAttendance()">Marcar Asistentes Reales</button>
+            </div>
+        </div>
 
+        <!-- PESTAÑA 2: Ranking por Resonancia -->
+        <div id="tabReso" class="tab-content">
+            <p class="panel-hint">Lista completa del clan ordenada de mayor a menor resonancia:</p>
+            <div id="resoRankList" class="rank-list"></div>
+        </div>
 
-    <!-- Cuadro para pegar mensaje de WhatsApp -->
-    <div id="importBox" class="report-box">
-        <p class="panel-hint">Pega aquí el mensaje de WhatsApp (ej. "1. Arthas - 3200" o "Kaelen 2850"). Se agregarán directo a la Banca:</p>
-        <textarea id="bulkText" rows="6" placeholder="Pega la lista completa del clan aquí..."></textarea>
-        <button class="btn-primary" onclick="importWhatsAppList()">Procesar y Mandar a la Banca</button>
-    </div>
+        <!-- PESTAÑA 3: Ranking por Historial de Asistencia -->
+        <div id="tabAsistencia" class="tab-content">
+            <p class="panel-hint">Miembros ordenados por guerras asistidas en su historial:</p>
+            <div id="warsRankList" class="rank-list"></div>
+        </div>
 
-    <!-- Cuadro de reporte post-guerra -->
-    <div id="reportBox" class="report-box">
-        <textarea id="reportText" rows="5" readonly></textarea>
-        <button class="btn-primary" onclick="copyReport()">Copiar Lista</button>
-    </div>
-        <!-- Archivo y buscador de Exmiembros -->
-    <div id="exMembersBox" class="report-box">
-        <p class="panel-hint">Registro histórico de jugadores que salieron del clan (conservan su historial de guerras por si regresan):</p>
-        <input type="text" id="searchExInput" placeholder="Buscar exmiembro por nombre..." oninput="renderExMembers()">
-        <div id="exMembersList" class="bench-grid" style="margin-top:10px;"></div>
-    </div>
+        <!-- PESTAÑA 4: Ausentes y Sin Responder Separados -->
+        <div id="tabAusentes" class="tab-content">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <p class="panel-hint" style="margin:0;">Control de faltas separado por estado actual:</p>
+                <button class="btn-primary" onclick="copySeparatedReport()">📋 Copiar Reporte para Discord/WhatsApp</button>
+            </div>
+            <div class="two-cols">
+                <div class="sub-box">
+                    <h4 style="color:#ff6b6b; margin-bottom:8px;">❌ Marcaron "No asistiré" (<span id="countNoAssist">0</span>)</h4>
+                    <div id="listNoAssist" class="rank-list"></div>
+                </div>
+                <div class="sub-box">
+                    <h4 style="color:#fcc419; margin-bottom:8px;">⏳ Sin Responder (<span id="countNoReply">0</span>)</h4>
+                    <div id="listNoReply" class="rank-list"></div>
+                </div>
+            </div>
+        </div>
 
-</section>
+        <!-- PESTAÑA 5: Exmiembros -->
+        <div id="tabEx" class="tab-content">
+            <input type="text" id="searchExInput" placeholder="Buscar exmiembro por nombre..." oninput="renderExMembers()">
+            <div id="exMembersList" class="bench-grid" style="margin-top:10px;"></div>
+        </div>
+    </section>
 
+    <!-- Banca -->
+    <section class="container">
+        <div class="row-section bench-section">
+            <div class="row-header">
+                <span class="row-title">📋 Jugadores en Banca (Sin Sala Asignada)</span>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <span id="benchCount" class="badge-status">0 jugadores</span>
+                    <button class="btn-danger btn-del" style="padding:4px 8px; font-size:0.75rem;" onclick="clearBench()">🗑️ Vaciar Banca</button>
+                </div>
+            </div>
+            <div id="benchGrid" class="bench-grid"></div>
+        </div>
+    </section>
 
-<!-- Banca de jugadores sin fila asignada -->
-<section class="container">
-    <div class="row-section bench-section">
-        <div class="row-header">
-            <span class="row-title">📋 Jugadores Registrados (Sin Fila Asignada)</span>
-            <div style="display:flex; gap:8px; align-items:center;">
-    <span id="benchCount" class="badge-status">0 jugadores</span>
-    <button class="btn-danger" style="padding:4px 8px; font-size:0.75rem;" onclick="clearBench()">🗑️ Vaciar Banca</button>
+    <!-- Tablero de 4 Salas -->
+    <main class="container" id="boardContainer"></main>
 </div>
-        </div>
-        <div id="benchGrid" class="bench-grid"></div>
-    </div>
-</section>
-
-<!-- Tablero de 4 Filas x 3 Grupos de 8 -->
-<main class="container" id="boardContainer"></main>
 
 <script>
     var base = "https://www" + ".gstatic" + ".com/firebasejs/10.12.2/";
     document.write('<scr' + 'ipt src="' + base + 'firebase-app-compat.js"><\/scr' + 'ipt>');
     document.write('<scr' + 'ipt src="' + base + 'firebase-firestore-compat.js"><\/scr' + 'ipt>');
 </script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
-

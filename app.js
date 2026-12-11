@@ -11,10 +11,21 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const clanDoc = db.collection("clanes").doc("espada-negra");
 
-const CLAN_PASS = "espada123";
+const CLAN_PASS = "espada123";     // Contraseña para Líder y Oficiales
+const MEMBER_PASS = "negra26";     // Contraseña para Miembros del clan
+
 let isAdmin = false;
+let currentUser = null;
 let roster = [];
 let exMembers = [];
+
+const ROW_NAMES = {
+    0: "Banca",
+    1: "Sublime",
+    2: "Eminente",
+    3: "Célebre",
+    4: "Imponente"
+};
 
 clanDoc.onSnapshot((doc) => {
     if (doc.exists) {
@@ -32,65 +43,114 @@ clanDoc.onSnapshot((doc) => {
         ];
         saveAndRender();
     }
-    renderBoard();
-    renderExMembers();
+
+    restoreSavedSession();
+    renderAllViews();
 });
 
 function saveAndRender() {
     clanDoc.set({ roster: roster, exMembers: exMembers }).catch(err => console.error("Error guardando:", err));
-    renderBoard();
-    renderExMembers();
+    renderAllViews();
 }
 
-function toggleAdminMode() {
-    if (!isAdmin) {
-        const loginBox = document.getElementById("loginBox");
-        const input = document.getElementById("adminPassInput");
-        loginBox.classList.toggle("active");
-        if (loginBox.classList.contains("active")) {
-            input.value = "";
-            input.focus();
-        }
-    } else {
+function handleUnifiedLogin() {
+    const nameInput = document.getElementById("loginPlayerName");
+    const passInput = document.getElementById("loginPassword");
+    nameInput.blur();
+    passInput.blur();
+
+    const typedName = nameInput.value.trim();
+    const typedPass = passInput.value;
+
+    if (!typedName || !typedPass) {
+        alert("Ingresa tanto el nombre de tu personaje como la contraseña.");
+        return;
+    }
+
+    // Verifica que el nombre exista en la lista oficial del clan
+    const member = roster.find(p => p.name.toLowerCase() === typedName.toLowerCase());
+    if (!member) {
+        alert("⚠️ El personaje '" + typedName + "' no pertenece a la lista oficial de Espada Negra.\n\nVerifica que esté escrito exactamente igual que en el juego.");
+        return;
+    }
+
+    if (typedPass === CLAN_PASS) {
+        isAdmin = true;
+        currentUser = member.name;
+        localStorage.setItem("espadaNegraSession", JSON.stringify({ name: member.name, role: "admin" }));
+        applySessionUI();
+    } else if (typedPass === MEMBER_PASS) {
         isAdmin = false;
-        document.body.classList.remove("is-admin");
-        document.getElementById("adminPanel").classList.remove("active");
-        document.getElementById("reportBox").classList.remove("active");
-        document.getElementById("importBox").classList.remove("active");
-        document.getElementById("exMembersBox").classList.remove("active");
-        document.getElementById("roleBadge").textContent = "Modo: Miembro (Registro y Lectura)";
-        document.getElementById("roleBadge").classList.remove("badge-admin");
-        document.getElementById("btnToggleAdmin").textContent = "Acceso Oficial / Líder";
+        currentUser = member.name;
+        localStorage.setItem("espadaNegraSession", JSON.stringify({ name: member.name, role: "member" }));
+        applySessionUI();
+    } else {
+        alert("Contraseña incorrecta. Pide la clave interna en el chat del clan.");
+        passInput.value = "";
     }
 }
 
-function confirmAdminLogin() {
-    const input = document.getElementById("adminPassInput");
-    input.blur();
-    if (document.activeElement) document.activeElement.blur();
+function restoreSavedSession() {
+    const saved = JSON.parse(localStorage.getItem("espadaNegraSession") || "null");
+    if (!saved || roster.length === 0) return;
 
-    if (input.value === CLAN_PASS) {
-        isAdmin = true;
-        input.value = "";
-        document.getElementById("loginBox").classList.remove("active");
+    const stillInClan = roster.find(p => p.name.toLowerCase() === saved.name.toLowerCase());
+    if (!stillInClan) {
+        logoutUser();
+        return;
+    }
+
+    currentUser = stillInClan.name;
+    isAdmin = (saved.role === "admin");
+    applySessionUI();
+}
+
+function applySessionUI() {
+    if (!currentUser) return;
+    document.getElementById("authGate").style.display = "none";
+    document.getElementById("mainApp").style.display = "block";
+    document.getElementById("headerControls").style.display = "flex";
+
+    // Rellena automáticamente el formulario de asistencia con su personaje
+    const me = roster.find(p => p.name.toLowerCase() === currentUser.toLowerCase());
+    if (me) {
+        document.getElementById("pName").value = me.name;
+        if (me.pClass && me.pClass !== "Por definir") document.getElementById("pClass").value = me.pClass;
+        if (me.reso > 0) document.getElementById("pReso").value = me.reso;
+    }
+
+    if (isAdmin) {
         document.body.classList.add("is-admin");
         document.getElementById("adminPanel").classList.add("active");
-        document.getElementById("roleBadge").textContent = "Modo: Edición (Oficial / Líder)";
+        document.getElementById("roleBadge").textContent = "👑 " + currentUser + " (Oficial / Líder)";
         document.getElementById("roleBadge").classList.add("badge-admin");
-        document.getElementById("btnToggleAdmin").textContent = "Salir de Edición";
     } else {
-        alert("Clave incorrecta.");
-        input.value = "";
+        document.body.classList.remove("is-admin");
+        document.getElementById("adminPanel").classList.remove("active");
+        document.getElementById("roleBadge").textContent = "🛡️ " + currentUser + " (Miembro)";
+        document.getElementById("roleBadge").classList.remove("badge-admin");
     }
+    renderAllViews();
 }
 
-function closeLoginBox() {
-    const input = document.getElementById("adminPassInput");
-    input.blur();
-    input.value = "";
-    document.getElementById("loginBox").classList.remove("active");
+function logoutUser() {
+    localStorage.removeItem("espadaNegraSession");
+    currentUser = null;
+    isAdmin = false;
+    document.body.classList.remove("is-admin");
+    document.getElementById("adminPanel").classList.remove("active");
+    document.getElementById("mainApp").style.display = "none";
+    document.getElementById("headerControls").style.display = "none";
+    document.getElementById("authGate").style.display = "block";
+    document.getElementById("loginPassword").value = "";
 }
 
+function switchAdminTab(tabId, btnElement) {
+    document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
+    document.getElementById(tabId).classList.add("active");
+    if (btnElement) btnElement.classList.add("active");
+}
 function registerSelf() {
     const name = document.getElementById("pName").value.trim();
     const pClass = document.getElementById("pClass").value;
@@ -103,46 +163,25 @@ function registerSelf() {
     }
 
     const existing = roster.find(p => p.name.toLowerCase() === name.toLowerCase());
-    if (existing) {
-        existing.pClass = pClass;
-        if (reso > 0) existing.reso = reso;
-        existing.assist = assist;
-        alert("Asistencia actualizada para " + existing.name + ": " + assist);
-    } else {
-        roster.push({ id: Date.now(), name: name, pClass: pClass, reso: reso, assist: assist, wars: 0, row: 0, group: 0 });
-        alert("Te has registrado correctamente en la lista del clan.");
+    if (!existing) {
+        alert("⚠️ El personaje '" + name + "' no pertenece a la lista oficial del clan.");
+        return;
     }
 
+    existing.pClass = pClass;
+    if (reso > 0) existing.reso = reso;
+    existing.assist = assist;
+
     saveAndRender();
-    document.getElementById("pName").value = "";
-    document.getElementById("pReso").value = "";
+    alert("✅ Asistencia guardada para " + existing.name + ": " + assist);
 }
+
 const ROLES_OBLIGATORIOS = [
-    {
-        nombre: "Tank",
-        principales: ["druida"],
-        respaldo: ["cruzado", "guerrero divino", "bárbaro", "barbaro"]
-    },
-    {
-        nombre: "Mago",
-        principales: ["mago", "arcanista"],
-        respaldo: []
-    },
-    {
-        nombre: "Bárbaro",
-        principales: ["bárbaro", "barbaro"],
-        respaldo: []
-    },
-    {
-        nombre: "DH",
-        principales: ["cazador de demonios"],
-        respaldo: []
-    },
-    {
-        nombre: "Cruzado",
-        principales: ["cruzado", "guerrero divino"],
-        respaldo: []
-    }
+    { nombre: "Tank", principales: ["druida"], respaldo: ["cruzado", "guerrero divino", "bárbaro", "barbaro"] },
+    { nombre: "Mago", principales: ["mago", "arcanista"], respaldo: [] },
+    { nombre: "Bárbaro", principales: ["bárbaro", "barbaro"], respaldo: [] },
+    { nombre: "DH", principales: ["cazador de demonios"], respaldo: [] },
+    { nombre: "Cruzado", principales: ["cruzado", "guerrero divino"], respaldo: [] }
 ];
 
 function sortByPriority(list) {
@@ -163,12 +202,11 @@ function sendAllToBench() {
 
 function autoFillBoard(soloTablero) {
     const msg = soloTablero
-        ? "Se REORGANIZARÁN ÚNICAMENTE los jugadores que ya están dentro de las 4 salas (sin meter a nadie de la Banca), equilibrando roles y promedios.\n\n¿Continuar?"
-        : "Se armarán las 4 salas con TODOS los jugadores disponibles del clan (incluyendo Banca, excluyendo 'No asistiré').\n\n¿Continuar?";
+        ? "Se REORGANIZARÁN ÚNICAMENTE los jugadores que ya están dentro de las 4 salas (sin meter a nadie de la Banca).\n\n¿Continuar?"
+        : "Se armarán las 4 salas con TODOS los jugadores disponibles del clan (excluyendo 'No asistiré').\n\n¿Continuar?";
 
     if (!confirm(msg)) return;
 
-    // Selecciona quiénes participan en este armado
     const participantes = soloTablero
         ? roster.filter(p => p.row > 0)
         : roster.filter(p => p.assist !== "No asistiré");
@@ -178,7 +216,6 @@ function autoFillBoard(soloTablero) {
         return;
     }
 
-    // Limpia solo las posiciones de los participantes elegidos
     participantes.forEach(p => { p.row = 0; p.group = 0; });
 
     let pool = sortByPriority([...participantes]);
@@ -321,7 +358,7 @@ function clearAssistanceOnly() {
     if (confirm("¿Reiniciar la asistencia de TODOS a 'Sin responder' SIN sumar puntos al historial?")) {
         roster.forEach(p => { p.assist = "Sin responder"; });
         saveAndRender();
-        alert("Asistencias limpiadas. Todos están en 'Sin responder'.");
+        alert("Asistencias limpiadas.");
     }
 }
 
@@ -334,39 +371,9 @@ function resetAssistance() {
             p.assist = "Sin responder";
         });
         saveAndRender();
-        alert("Historial actualizado y estados reiniciados para la siguiente guerra.");
+        alert("Historial actualizado y estados reiniciados.");
     }
 }
-
-function generateAbsenceReport() {
-    const noAssist = roster.filter(p => p.assist === "No asistiré");
-    const noReply = roster.filter(p => p.assist === "Sin responder");
-
-    let text = "⚔️ REPORTE POST-GUERRA - ESPADA NEGRA ⚔️\n\n";
-    text += "❌ MARCARON NO ASISTIRÉ (" + noAssist.length + "):\n";
-    text += noAssist.length ? noAssist.map(p => "- " + p.name + " (" + p.pClass + " | " + (p.wars || 0) + " guerras)").join("\n") : "- Ninguno";
-    text += "\n\n⏳ NO RESPONDIERON (" + noReply.length + "):\n";
-    text += noReply.length ? noReply.map(p => "- " + p.name + " (" + p.pClass + " | " + (p.wars || 0) + " guerras)").join("\n") : "- Todos respondieron";
-
-    document.getElementById("reportText").value = text;
-    document.getElementById("reportBox").classList.add("active");
-    document.getElementById("importBox").classList.remove("active");
-    document.getElementById("exMembersBox").classList.remove("active");
-}
-
-function copyReport() {
-    const box = document.getElementById("reportText");
-    box.select();
-    navigator.clipboard.writeText(box.value);
-    alert("Reporte copiado. Listo para pegar en Discord o WhatsApp.");
-}
-
-function toggleImportBox() {
-    document.getElementById("importBox").classList.toggle("active");
-    document.getElementById("reportBox").classList.remove("active");
-    document.getElementById("exMembersBox").classList.remove("active");
-}
-
 function importWhatsAppList() {
     const rawText = document.getElementById("bulkText").value.trim();
     if (!rawText) {
@@ -474,7 +481,6 @@ function importWhatsAppList() {
 
     saveAndRender();
     document.getElementById("bulkText").value = "";
-    document.getElementById("importBox").classList.remove("active");
     alert(
         "Sincronización completa:\n" +
         "• Actualizados (misma sala/grupo): " + updated + "\n" +
@@ -483,13 +489,127 @@ function importWhatsAppList() {
         "• Movidos a Historial de Exmiembros: " + archivedCount
     );
 }
-function toggleExMembersBox() {
-    document.getElementById("exMembersBox").classList.toggle("active");
-    document.getElementById("importBox").classList.remove("active");
-    document.getElementById("reportBox").classList.remove("active");
-    renderExMembers();
+
+function verifyRealAttendance() {
+    const rawText = document.getElementById("realAssistText").value.trim();
+    if (!rawText) {
+        alert("Pega primero la lista de nombres que te dio la IA de las capturas.");
+        return;
+    }
+
+    // Separa por saltos de línea o comas y limpia números/viñetas (ej. "1. Balanar044" -> "balanar044")
+    const rawItems = rawText.split(/[\n,]+/);
+    const cleanNames = rawItems
+        .map(item => item.replace(/^[\d]+[\.\)\-\s]+/, "").replace(/^[\-\*\•\s]+/, "").trim().toLowerCase())
+        .filter(name => name.length >= 2);
+
+    if (cleanNames.length === 0) {
+        alert("No se detectaron nombres válidos en el texto pegado.");
+        return;
+    }
+
+    let matchedCount = 0;
+    let notFoundNames = [];
+    const matchedPlayerIds = new Set();
+
+    cleanNames.forEach(typedName => {
+        const player = roster.find(p => p.name.toLowerCase() === typedName);
+        if (player) {
+            player.assist = "Asistiré";
+            matchedPlayerIds.add(player.id);
+            matchedCount++;
+        } else {
+            notFoundNames.push(typedName);
+        }
+    });
+
+    // Detecta quiénes habían dicho "Asistiré" pero NO salieron en las capturas reales
+    const fakers = roster.filter(p => p.assist === "Asistiré" && !matchedPlayerIds.has(p.id));
+    let markedAbsent = 0;
+
+    if (fakers.length > 0) {
+        const penalize = confirm(
+            "Se encontraron " + fakers.length + " jugador(es) que marcaron 'Asistiré' pero NO aparecen en esta lista de capturas (" +
+            fakers.map(p => p.name).join(", ") + ").\n\n¿Deseas cambiarlos automáticamente a 'No asistiré' para que no sumen historial?"
+        );
+        if (penalize) {
+            fakers.forEach(p => { p.assist = "No asistiré"; });
+            markedAbsent = fakers.length;
+        }
+    }
+
+    saveAndRender();
+    document.getElementById("realAssistText").value = "";
+
+    let summary = "✅ Verificación completada:\n• Asistentes reales confirmados: " + matchedCount;
+    if (markedAbsent > 0) summary += "\n• Cambiados a 'No asistiré' por faltar: " + markedAbsent;
+    if (notFoundNames.length > 0) summary += "\n\n⚠️ Nombres no encontrados en el clan (revisa ortografía): " + notFoundNames.join(", ");
+    alert(summary);
 }
 
+function copySeparatedReport() {
+    const noAssist = roster.filter(p => p.assist === "No asistiré");
+    const noReply = roster.filter(p => p.assist === "Sin responder");
+
+    let text = "⚔️ REPORTE DE ASISTENCIA - ESPADA NEGRA ⚔️\n\n";
+    text += "❌ MARCARON NO ASISTIRÉ (" + noAssist.length + "):\n";
+    text += noAssist.length ? noAssist.map(p => "- " + p.name + " (" + p.pClass + " | 🏅" + (p.wars || 0) + ")").join("\n") : "- Ninguno";
+    text += "\n\n⏳ SIN RESPONDER (" + noReply.length + "):\n";
+    text += noReply.length ? noReply.map(p => "- " + p.name + " (" + p.pClass + " | 🏅" + (p.wars || 0) + ")").join("\n") : "- Todos respondieron";
+
+    navigator.clipboard.writeText(text);
+    alert("Reporte copiado al portapapeles. Listo para pegar en WhatsApp o Discord.");
+}
+
+function renderAdminTabsData() {
+    // 1. Pestaña Por Resonancia
+    const resoBox = document.getElementById("resoRankList");
+    if (resoBox) {
+        const byReso = [...roster].sort((a, b) => (parseInt(b.reso) || 0) - (parseInt(a.reso) || 0));
+        resoBox.innerHTML = byReso.map((p, i) => {
+            const loc = p.row > 0 ? ROW_NAMES[p.row] + " G" + p.group : "Banca";
+            return '<div class="rank-item">' +
+                '<span><strong>#' + (i + 1) + ' ' + p.name + '</strong> <small style="color:var(--text-muted);">(' + p.pClass + ' • ' + loc + ')</small></span>' +
+                '<span class="reso-pill">⚡ ' + (parseInt(p.reso) || 0).toLocaleString() + '</span>' +
+            '</div>';
+        }).join("");
+    }
+
+    // 2. Pestaña Por Historial de Asistencia
+    const warsBox = document.getElementById("warsRankList");
+    if (warsBox) {
+        const byWars = [...roster].sort((a, b) => (b.wars || 0) - (a.wars || 0) || (parseInt(b.reso) || 0) - (parseInt(a.reso) || 0));
+        warsBox.innerHTML = byWars.map((p, i) =>
+            '<div class="rank-item">' +
+                '<span><strong>#' + (i + 1) + ' ' + p.name + '</strong> <small style="color:var(--text-muted);">(' + p.pClass + ' • ⚡' + (parseInt(p.reso) || 0).toLocaleString() + ')</small></span>' +
+                '<span class="badge-status badge-admin">🏅 ' + (p.wars || 0) + ' guerras</span>' +
+            '</div>'
+        ).join("");
+    }
+
+    // 3. Pestaña Ausentes vs Sin Responder
+    const noAssist = roster.filter(p => p.assist === "No asistiré");
+    const noReply = roster.filter(p => p.assist === "Sin responder");
+
+    const cNoA = document.getElementById("countNoAssist");
+    const cNoR = document.getElementById("countNoReply");
+    if (cNoA) cNoA.textContent = noAssist.length;
+    if (cNoR) cNoR.textContent = noReply.length;
+
+    const listNoA = document.getElementById("listNoAssist");
+    if (listNoA) {
+        listNoA.innerHTML = noAssist.length
+            ? noAssist.map(p => '<div class="rank-item" style="border-left-color:#ff6b6b;"><span><strong>' + p.name + '</strong> <small>(' + p.pClass + ')</small></span><span>🏅' + (p.wars || 0) + '</span></div>').join("")
+            : '<span class="slot-empty">Nadie marcó inasistencia.</span>';
+    }
+
+    const listNoR = document.getElementById("listNoReply");
+    if (listNoR) {
+        listNoR.innerHTML = noReply.length
+            ? noReply.map(p => '<div class="rank-item" style="border-left-color:#fcc419;"><span><strong>' + p.name + '</strong> <small>(' + p.pClass + ')</small></span><span>🏅' + (p.wars || 0) + '</span></div>').join("")
+            : '<span class="slot-empty">Todos los miembros ya respondieron.</span>';
+    }
+}
 function restoreExMember(id) {
     const idx = exMembers.findIndex(ex => ex.id === id);
     if (idx === -1) return;
@@ -545,14 +665,6 @@ function renderExMembers() {
     ).join("");
 }
 
-const ROW_NAMES = {
-    0: "Banca",
-    1: "Sublime",
-    2: "Eminente",
-    3: "Célebre",
-    4: "Imponente"
-};
-
 function searchPlayerRoom() {
     const query = document.getElementById("searchPlayerInput").value.trim().toLowerCase();
     const resultBox = document.getElementById("searchResult");
@@ -575,7 +687,7 @@ function searchPlayerRoom() {
             : '<strong style="color:var(--gold);">Sala ' + ROW_NAMES[p.row] + ' — Grupo ' + p.group + '</strong>';
 
         return '<div class="search-hit">' +
-            '<strong>' + p.name + '</strong> (' + p.pClass + ' • ' + p.reso + ' Reso) → ' + locationText +
+            '<strong>' + p.name + '</strong> (' + p.pClass + ' • ⚡' + (parseInt(p.reso) || 0).toLocaleString() + ') → ' + locationText +
         '</div>';
     }).join("");
 }
@@ -626,8 +738,32 @@ function formatPlayerCard(player, prefix) {
         createMoveControls(player);
 }
 
+function renderAllViews() {
+    renderMyBanner();
+    renderBoard();
+    renderAdminTabsData();
+    renderExMembers();
+}
+
+function renderMyBanner() {
+    const banner = document.getElementById("myStatusBanner");
+    if (!banner || !currentUser) return;
+
+    const me = roster.find(p => p.name.toLowerCase() === currentUser.toLowerCase());
+    if (!me) return;
+
+    const salaTxt = (me.row === 0 || me.group === 0)
+        ? '<span style="color:var(--text-muted);">En Banca (Aún sin sala asignada)</span>'
+        : '<strong style="color:var(--gold);">Sala ' + ROW_NAMES[me.row] + ' — Grupo ' + me.group + '</strong>';
+
+    banner.innerHTML = '👋 Hola, <strong>' + me.name + '</strong> (' + me.pClass + ' • ⚡' + (parseInt(me.reso) || 0).toLocaleString() + ')<br>' +
+        'Tu ubicación actual: ' + salaTxt + ' • Estado: <strong>' + me.assist + '</strong>';
+}
+
 function renderBoard() {
     const benchGrid = document.getElementById("benchGrid");
+    if (!benchGrid) return;
+
     const benchPlayers = roster
         .filter(p => p.row === 0 || p.group === 0)
         .sort((a, b) => (parseInt(b.reso) || 0) - (parseInt(a.reso) || 0));
